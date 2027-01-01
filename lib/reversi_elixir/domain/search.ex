@@ -145,16 +145,20 @@ defmodule ReversiElixir.Domain.Search do
     if moved do
       {value, state}
     else
-      if can_move(state, other(color)),
-        do: search(state, other(color), depth, -beta, -alpha),
-        else: {stones(state, color) * @stone_value, state}
+      if can_move(state, other(color)) do
+        {score, state} = search(state, other(color), depth, -beta, -alpha)
+        {-score, state}
+      else
+        {stones(state, color) * @stone_value, state}
+      end
     end
   end
 
   defp search_squares(state, color, depth, alpha, beta, i, value, moved) do
     {at, _, _} = elem(elem(state, 2), i)
     mark = length(elem(state, 3))
-    {played, state} = play(state, at, color)
+    empty = elem(elem(state, 0), at) == nil
+    {played, state} = if empty, do: play(state, at, color), else: {false, state}
 
     if not played do
       search_squares(state, color, depth, alpha, beta, i + 1, value, moved)

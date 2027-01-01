@@ -14,7 +14,7 @@ defmodule ReversiElixir.Domain.Cpu do
   defp choose_nonempty(board, level, color, budget, picker, moves) when level in [2, 3] do
     picker.(length(moves))
     best = Search.best_moves(board, color, Search.level_budget(level, board.size, budget))
-    Enum.at(moves, picker.(length(best)))
+    Enum.at(moves, Enum.at(best, picker.(length(best))))
   end
 
   defp choose_nonempty(board, 1, color, _budget, picker, moves) do
