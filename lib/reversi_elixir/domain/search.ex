@@ -1,6 +1,5 @@
 defmodule ReversiElixir.Domain.Search do
   import Bitwise
-  alias ReversiElixir.Domain.Board
   @moduledoc "Budgeted alpha-beta search for CPU moves."
   @budget 300_000
   @infinity 1 <<< 30
@@ -13,6 +12,19 @@ defmodule ReversiElixir.Domain.Search do
   def level_budget(3, n, b), do: min(b, 100 * n * n)
   def level_budget(_, _, b), do: b
 
+  @doc false
+  def estimate(board, color) do
+    size = board.size
+    width = size + 2
+    cells = copy_cells(board.cells, :erlang.make_tuple(width * width, nil), size, width, 0)
+    squares = make_squares(size, width, 0, []) |> Enum.sort_by(fn {_, v, _} -> -v end)
+
+    {score, _state} =
+      estimate_state({cells, width, List.to_tuple(squares), @budget}, color)
+
+    score
+  end
+
   @doc "Returns indexes of legal moves tied for the best completed search."
   def best_moves(board, color, budget) do
     size = board.size
@@ -20,8 +32,9 @@ defmodule ReversiElixir.Domain.Search do
     padded = :erlang.make_tuple(width * width, nil)
     padded = copy_cells(board.cells, padded, size, width, 0)
     squares = make_squares(size, width, 0, []) |> Enum.sort_by(fn {_, v, _} -> -v end)
-    moves = Board.legal_moves(board, color) |> Enum.map(fn {y, x} -> (y + 1) * width + x + 1 end)
-    state = {padded, width, List.to_tuple(squares), [], budget, false}
+    square_tuple = List.to_tuple(squares)
+    moves = legal_board_squares(padded, width, size, color, 0, [])
+    state = {padded, width, square_tuple, budget}
 
     {best, _state} =
       if moves == [],
@@ -62,6 +75,22 @@ defmodule ReversiElixir.Domain.Search do
 
   defp make_squares(_, _, _, acc), do: Enum.reverse(acc)
 
+  defp legal_board_squares(_cells, _width, size, _color, i, acc) when i >= size * size,
+    do: Enum.reverse(acc)
+
+  defp legal_board_squares(cells, width, size, color, i, acc) do
+    at = (div(i, size) + 1) * width + rem(i, size) + 1
+
+    acc =
+      if elem(cells, at) == nil and legal_cells(cells, width, at, color),
+        do: [at | acc],
+        else: acc
+
+    legal_board_squares(cells, width, size, color, i + 1, acc)
+  end
+
+  defp legal_cells(cells, width, at, color), do: legal_dirs({cells, width}, at, color, 0)
+
   defp empty_count(state, i, n) when i >= tuple_size(elem(state, 2)), do: n
 
   defp empty_count(state, i, n) do
@@ -87,20 +116,19 @@ defmodule ReversiElixir.Domain.Search do
   defp best_depth(state, moves, color, depth, empty, best, order) do
     {equal, state, _value} = root_moves(state, moves, color, depth, 0, -@infinity, [], order)
     order = reorder(equal, order, [])
-    next_best = if elem(state, 5) and depth > 0, do: best, else: equal
+    next_best = if elem(state, 3) < 0 and depth > 0, do: best, else: equal
 
-    if elem(state, 5),
+    if elem(state, 3) < 0,
       do: {next_best, state},
       else: best_depth(state, moves, color, depth + 1, empty, next_best, order)
   end
 
-  defp root_moves(state, moves, _color, _depth, i, value, equal, _order) when i >= length(moves),
+  defp root_moves(state, _moves, _color, _depth, _i, value, equal, []),
     do: {Enum.reverse(equal), state, value}
 
-  defp root_moves(state, moves, color, depth, i, value, equal, order) do
-    index = Enum.at(order, i)
+  defp root_moves(state, moves, color, depth, i, value, equal, [index | order]) do
     at = Enum.at(moves, index)
-    mark = length(elem(state, 3))
+    original = elem(state, 0)
     {played, state} = play(state, at, color)
 
     {score0, state} =
@@ -108,10 +136,10 @@ defmodule ReversiElixir.Domain.Search do
         do: search(state, other(color), depth, -@infinity, -(value - 1)),
         else: {0, state}
 
-    state = if played, do: undo(state, at, color, mark), else: state
+    state = if played, do: restore(state, original), else: state
     score = -score0
 
-    if elem(state, 5) and depth > 0 do
+    if elem(state, 3) < 0 and depth > 0 do
       {equal, state, value}
     else
       {value, equal} =
@@ -130,12 +158,12 @@ defmodule ReversiElixir.Domain.Search do
 
   defp reorder(best, old, acc), do: reorder(tl(best), old, [hd(best) | acc])
 
-  defp search(state, color, 0, _alpha, _beta), do: estimate(state, color)
+  defp search(state, color, 0, _alpha, _beta), do: estimate_state(state, color)
 
   defp search(state, color, depth, alpha, beta) do
     state = spend(state)
 
-    if elem(state, 5),
+    if elem(state, 3) < 0,
       do: {0, state},
       else: search_squares(state, color, depth, alpha, beta, 0, -@infinity, false)
   end
@@ -156,17 +184,17 @@ defmodule ReversiElixir.Domain.Search do
 
   defp search_squares(state, color, depth, alpha, beta, i, value, moved) do
     {at, _, _} = elem(elem(state, 2), i)
-    mark = length(elem(state, 3))
-    empty = elem(elem(state, 0), at) == nil
+    original = elem(state, 0)
+    empty = elem(original, at) == nil
     {played, state} = if empty, do: play(state, at, color), else: {false, state}
 
     if not played do
       search_squares(state, color, depth, alpha, beta, i + 1, value, moved)
     else
       {child, state} = search(state, other(color), depth - 1, -beta, -alpha)
-      state = undo(state, at, color, mark)
+      state = restore(state, original)
 
-      if elem(state, 5) do
+      if elem(state, 3) < 0 do
         {0, state}
       else
         next = max(value, -child)
@@ -180,11 +208,11 @@ defmodule ReversiElixir.Domain.Search do
   end
 
   defp spend(state) do
-    budget = elem(state, 4) - tuple_size(elem(state, 2))
-    put_elem(put_elem(state, 4, budget), 5, elem(state, 5) or budget < 0)
+    budget = elem(state, 3) - tuple_size(elem(state, 2))
+    put_elem(state, 3, budget)
   end
 
-  defp estimate(state, color) do
+  defp estimate_state(state, color) do
     state = spend(state)
     estimate_squares(state, color, 0, 0, 0, 0)
   end
@@ -288,58 +316,48 @@ defmodule ReversiElixir.Domain.Search do
   end
 
   defp play(state, at, color) do
-    {board, flips, changed} =
-      flip_dirs(elem(state, 0), elem(state, 3), at, color, elem(state, 1), 0, false)
+    {board, changed} = flip_dirs(elem(state, 0), at, color, elem(state, 1), 0, false)
 
-    if not changed,
-      do: {false, state},
-      else: {true, put_elem(put_elem(state, 0, put_elem(board, at, color)), 3, flips)}
+    if changed,
+      do: {true, put_elem(state, 0, put_elem(board, at, color))},
+      else: {false, state}
   end
 
-  defp flip_dirs(board, flips, _at, _color, _width, 8, changed), do: {board, flips, changed}
+  defp restore(state, cells), do: put_elem(state, 0, cells)
 
-  defp flip_dirs(board, flips, at, color, width, d, changed) do
+  defp flip_dirs(board, _at, _color, _width, 8, changed), do: {board, changed}
+
+  defp flip_dirs(board, at, color, width, d, changed) do
     step = step(width, d)
+    next = at + step
 
-    if elem(board, at + step) == other(color) do
-      {line, ending} = collect_line(board, at + step, step, color, [])
+    if elem(board, next) == other(color) do
+      count = line_count(board, next, step, color, 0)
 
-      if ending do
-        {board, flips} = flip_line(board, flips, line, color)
-        flip_dirs(board, flips, at, color, width, d + 1, true)
+      if count > 0 do
+        board = flip_line(board, next, step, count, color)
+        flip_dirs(board, at, color, width, d + 1, true)
       else
-        flip_dirs(board, flips, at, color, width, d + 1, changed)
+        flip_dirs(board, at, color, width, d + 1, changed)
       end
     else
-      flip_dirs(board, flips, at, color, width, d + 1, changed)
+      flip_dirs(board, at, color, width, d + 1, changed)
     end
   end
 
-  defp collect_line(board, at, step, color, acc) do
+  defp line_count(board, at, step, color, count) do
     case elem(board, at) do
-      ^color -> {acc, true}
-      nil -> {acc, false}
-      _ -> collect_line(board, at + step, step, color, [at | acc])
+      ^color when count > 0 -> count
+      ^color -> 0
+      nil -> 0
+      _ -> line_count(board, at + step, step, color, count + 1)
     end
   end
 
-  defp flip_line(board, flips, [], _color), do: {board, flips}
+  defp flip_line(board, _at, _step, 0, _color), do: board
 
-  defp flip_line(board, flips, [at | rest], color),
-    do: flip_line(put_elem(board, at, color), [at | flips], rest, color)
-
-  defp undo(state, at, color, mark) do
-    flips = elem(state, 3)
-    {board, rest} = undo_flips(elem(state, 0), flips, mark, other(color))
-    put_elem(put_elem(put_elem(state, 0, put_elem(board, at, nil)), 3, rest), 5, elem(state, 5))
-  end
-
-  defp undo_flips(board, flips, mark, _color) when length(flips) <= mark, do: {board, flips}
-
-  defp undo_flips(board, flips, mark, color) do
-    [at | rest] = flips
-    undo_flips(put_elem(board, at, color), rest, mark, color)
-  end
+  defp flip_line(board, at, step, count, color),
+    do: flip_line(put_elem(board, at, color), at + step, step, count - 1, color)
 
   defp other(:black), do: :white
   defp other(:white), do: :black

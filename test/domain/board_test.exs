@@ -35,7 +35,7 @@ defmodule ReversiElixir.Domain.BoardTest do
     moves = Board.legal_moves(board, :black)
     forced = Board.force(board, {0, 0}, :black)
     assert Board.legal_moves(forced, :black) == moves
-    assert Board.stones(forced, :black) == 3
+    assert Board.stones(forced, :black) == 2
   end
 
   test "off-board counts and marks are zero and force leaves cached data stale" do

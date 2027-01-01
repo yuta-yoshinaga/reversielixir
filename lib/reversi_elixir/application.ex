@@ -13,16 +13,20 @@ defmodule ReversiElixir.Application do
 
       children = [
         {ReversiElixir.Web.Sessions, sessions_opts},
-        {Bandit,
-         plug:
-           {ReversiElixir.Web.Router,
-            [
-              sessions: sessions_name,
-              picker: picker,
-              public_dir: Path.join(File.cwd!(), "public")
-            ]},
-         port: port,
-         thousand_island_options: [read_timeout: 30_000, shutdown_timeout: 8_000]}
+        {
+          Bandit,
+          # Bandit compresses by default; reversigo does not, and the proxy in front can.
+          plug:
+            {ReversiElixir.Web.Router,
+             [
+               sessions: sessions_name,
+               picker: picker,
+               public_dir: Path.join(File.cwd!(), "public")
+             ]},
+          port: port,
+          http_options: [compress: false],
+          thousand_island_options: [read_timeout: 30_000, shutdown_timeout: 8_000]
+        }
       ]
 
       Supervisor.start_link(children, strategy: :one_for_one, name: ReversiElixir.Supervisor)

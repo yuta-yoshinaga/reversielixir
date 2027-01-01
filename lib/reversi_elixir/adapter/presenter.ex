@@ -1,14 +1,21 @@
 defmodule ReversiElixir.Adapter.Presenter do
   @moduledoc "Serializes game events in the page callback format."
   @doc "Serializes events as a successful response."
-  def output(events), do: response("[SUCCESS]", Enum.map(events, &format/1))
+  def output(events), do: response("[SUCCESS]", events)
   @doc "Returns the empty response used for unknown commands."
   def output_unknown, do: response("", [])
 
-  defp response(auth, funcs),
-    do:
-      "{\"Auth\":" <>
-        JSON.encode!(auth) <> ",\"Callbacks\":{\"Funcs\":[" <> Enum.join(funcs, ",") <> "]}}"
+  defp response(auth, funcs) do
+    body = funcs |> Enum.map(&format/1) |> Enum.intersperse(",")
+
+    IO.iodata_to_binary([
+      "{\"Auth\":",
+      JSON.encode!(auth),
+      ",\"Callbacks\":{\"Funcs\":[",
+      body,
+      "]}}"
+    ])
+  end
 
   defp format(event) do
     {name, params} =
@@ -24,20 +31,27 @@ defmodule ReversiElixir.Adapter.Presenter do
         {:result, w, p, l} -> {"GameResult", [color(w), color(p), if(l == nil, do: 0, else: l)]}
       end
 
-    vals =
-      [name | Enum.map(params, &to_string/1)]
-      |> Enum.take(6)
-      |> Kernel.++(List.duplicate("", max(0, 6 - length([name | params]))))
-
-    params = Enum.with_index(["Param1", "Param2", "Param3", "Param4", "Param5"], 1)
-
-    body =
-      Enum.map_join(params, "", fn {key, i} ->
-        ",\"#{key}\":" <> JSON.encode!(Enum.at(vals, i))
-      end)
-
-    "{\"Function\":" <> JSON.encode!(Enum.at(vals, 0)) <> body <> "}"
+    vals = [name | params]
+    [function | values] = Enum.take(vals ++ List.duplicate("", 6), 6)
+    ["{\"Function\":", JSON.encode!(function), params_iodata(values), "}"]
   end
+
+  defp params_iodata([a, b, c, d, e]),
+    do: [
+      ",\"Param1\":",
+      value(a),
+      ",\"Param2\":",
+      value(b),
+      ",\"Param3\":",
+      value(c),
+      ",\"Param4\":",
+      value(d),
+      ",\"Param5\":",
+      value(e)
+    ]
+
+  defp value(n) when is_integer(n), do: JSON.encode!(Integer.to_string(n))
+  defp value(v), do: JSON.encode!(v)
 
   defp color(:black), do: 1
   defp color(:white), do: 2

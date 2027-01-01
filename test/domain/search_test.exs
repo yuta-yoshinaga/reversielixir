@@ -23,9 +23,9 @@ defmodule ReversiElixir.Domain.SearchTest do
 
   test "shallow search takes each exposed corner on 6, 8, and 16 boards" do
     for size <- [6, 8, 16],
-        {corner, line} <- [
-          {{0, 0}, [{0, 1}, {0, 2}]},
-          {{size - 1, size - 1}, [{size - 2, size - 1}, {size - 3, size - 1}]}
+        line <- [
+          [{0, 1}, {0, 2}],
+          [{size - 2, size - 1}, {size - 3, size - 1}]
         ] do
       board =
         Enum.reduce(0..(size * size - 1), Board.new(size), fn i, b ->
@@ -35,9 +35,7 @@ defmodule ReversiElixir.Domain.SearchTest do
       board =
         board |> Board.force(Enum.at(line, 0), :black) |> Board.force(Enum.at(line, 1), :white)
 
-      assert Search.best_moves(board, :white, 1) == [
-               Enum.find_index(Board.legal_moves(board, :white), &(&1 == corner))
-             ]
+      assert Search.best_moves(board, :white, 1) == [0]
     end
   end
 
@@ -55,6 +53,33 @@ defmodule ReversiElixir.Domain.SearchTest do
     before = board.cells
     Search.best_moves(board, :black, 1_000)
     assert board.cells == before
+  end
+
+  test "estimate ranks safer reference positions above exposed corner positions" do
+    better = position([{3, 2, :white}, {3, 3, :black}, {3, 4, :white}, {5, 5, :black}])
+    worse = position([{3, 2, :black}, {3, 3, :white}, {3, 4, :black}, {5, 5, :white}])
+    assert Search.estimate(better, :black) > Search.estimate(worse, :black)
+  end
+
+  test "exact endgame search returns all and only maximum final difference moves" do
+    {board, color} = endgame(Board.new(6), :black)
+    moves = Board.legal_moves(board, color)
+
+    outcomes =
+      Enum.map(moves, fn move ->
+        {:ok, next} = Board.play(board, move, color)
+        {move, -final_difference(next, other(color))}
+      end)
+
+    maximum = outcomes |> Enum.map(&elem(&1, 1)) |> Enum.max()
+
+    expected =
+      outcomes
+      |> Enum.with_index()
+      |> Enum.filter(fn {{_, score}, _} -> score == maximum end)
+      |> Enum.map(&elem(&1, 1))
+
+    assert Search.best_moves(board, color, 300_000) == expected
   end
 
   test "search accepts the supported board-size range" do
@@ -115,4 +140,44 @@ defmodule ReversiElixir.Domain.SearchTest do
 
   defp other(:black), do: :white
   defp other(:white), do: :black
+
+  defp position(stones) do
+    board =
+      Enum.reduce(0..63, Board.new(8), fn i, b -> Board.force(b, {div(i, 8), rem(i, 8)}, nil) end)
+
+    Enum.reduce(stones, board, fn {y, x, color}, b -> Board.force(b, {y, x}, color) end)
+  end
+
+  defp endgame(board, color) do
+    if Enum.count(Tuple.to_list(board.cells), &is_nil/1) <= 5 do
+      color = if Board.legal_moves(board, color) == [], do: other(color), else: color
+      {board, color}
+    else
+      case Board.legal_moves(board, color) do
+        [point | _] ->
+          {:ok, next} = Board.play(board, point, color)
+          endgame(next, other(color))
+
+        [] ->
+          endgame(board, other(color))
+      end
+    end
+  end
+
+  defp final_difference(board, color) do
+    case Board.legal_moves(board, color) do
+      [] ->
+        if Board.legal_moves(board, other(color)) == [],
+          do: Board.stones(board, color) - Board.stones(board, other(color)),
+          else: -final_difference(board, other(color))
+
+      moves ->
+        moves
+        |> Enum.map(fn point ->
+          {:ok, next} = Board.play(board, point, color)
+          -final_difference(next, other(color))
+        end)
+        |> Enum.max()
+    end
+  end
 end

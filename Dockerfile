@@ -1,5 +1,9 @@
 FROM elixir:1.19-slim AS builder
 
+# The slim image has no root certificates, and Hex needs them.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV MIX_ENV=prod
 COPY mix.exs mix.lock ./

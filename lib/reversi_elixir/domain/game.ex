@@ -61,18 +61,20 @@ defmodule ReversiElixir.Domain.Game do
     turn = if g.setting.mode == 0, do: g.setting.player, else: :black
     g = %{g | board: b, moves: [], turn: turn, ended: false, undone: false, events: []}
 
-    g =
-      if turn == :white,
-        do:
-          (
-            p = Enum.at(Board.legal_moves(b, :black), g.picker.(4))
-            {:ok, n} = place(g, :black, p)
-            n
-          ),
-        else: g
+    g = if turn == :white, do: play_cpu_opening(g), else: g
 
     draw_game(g, g.setting.assist == 1)
   end
+
+  defp play_cpu_opening(g) do
+    moves = Board.legal_moves(g.board, :black)
+    p = pick_move(moves, g.picker.(length(moves)))
+    {:ok, next} = place(g, :black, p)
+    next
+  end
+
+  defp pick_move([move | _], 0), do: move
+  defp pick_move([_ | rest], index), do: pick_move(rest, index - 1)
 
   @doc "Updates display settings and redraws a compatible game."
   def continue_with(g, s) do
@@ -117,7 +119,7 @@ defmodule ReversiElixir.Domain.Game do
       keep ->
         points = g.moves |> Enum.reverse() |> Enum.take(keep) |> Enum.map(&elem(&1, 1))
         {:ok, n} = replay(g.setting, points, true, g.picker)
-        redraw(%{n | undone: true})
+        redraw(n)
     end
   end
 
@@ -334,18 +336,20 @@ defmodule ReversiElixir.Domain.Game do
   defp num(:black), do: 1
   defp num(:white), do: 2
 
-  defp emit(g, {:moves}),
-    do:
-      emit(
-        g,
-        {:moves,
-         g.moves
-         |> Enum.reverse()
-         |> Enum.map_join(" ", fn {c, {y, x}} -> "#{num(c)}#{<<?a + x>>}#{y + 1}" end),
-         moves_to_keep(g) != nil}
-      )
+  defp emit(g, {:moves}), do: show_moves(g)
+  defp emit(g, {:result}), do: show_result(g)
+  defp emit(g, e), do: %{g | events: [e | g.events]}
 
-  defp emit(g, {:result}) do
+  defp show_moves(g) do
+    text =
+      g.moves
+      |> Enum.reverse()
+      |> Enum.map_join(" ", fn {c, {y, x}} -> "#{num(c)}#{<<?a + x>>}#{y + 1}" end)
+
+    emit(g, {:moves, text, moves_to_keep(g) != nil})
+  end
+
+  defp show_result(g) do
     b = Board.stones(g.board, :black)
     w = Board.stones(g.board, :white)
 
@@ -373,6 +377,4 @@ defmodule ReversiElixir.Domain.Game do
     )
     |> emit({:dialog, "ゲーム終了", "プレイヤー1 = #{b} プレイヤー2 = #{w}\n#{msg}"})
   end
-
-  defp emit(g, e), do: %{g | events: [e | g.events]}
 end

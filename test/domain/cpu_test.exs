@@ -11,16 +11,30 @@ defmodule ReversiElixir.Domain.CpuTest do
 
   defp p(y, x), do: {y, x}
 
+  defp finish_game(board, color, passes) when passes == 2, do: {board, color}
+
+  defp finish_game(board, color, passes) do
+    case Board.legal_moves(board, color) do
+      [point | _] ->
+        {:ok, next} = Board.play(board, point, color)
+        finish_game(next, other(color), 0)
+
+      [] ->
+        finish_game(board, other(color), passes + 1)
+    end
+  end
+
+  defp other(:black), do: :white
+  defp other(:white), do: :black
+
   test "weak picks once and a no-move position never calls the picker" do
     assert Cpu.choose(Board.new(8), 0, :black, 1, picker(2)) == p(4, 2)
     assert_received {:pick, 4}
 
-    board =
-      Enum.reduce(0..35, Board.new(6), fn i, b ->
-        Board.force(b, {div(i, 6), rem(i, 6)}, :black)
-      end)
+    board = Board.new(6)
+    {board, color} = finish_game(board, :black, 0)
 
-    assert Cpu.choose(board, 0, :white, 1, picker()) == nil
+    assert Cpu.choose(board, 0, color, 1, picker()) == nil
     refute_received {:pick, _}
   end
 
@@ -77,6 +91,7 @@ defmodule ReversiElixir.Domain.CpuTest do
 
     board = Enum.reduce(black, board, &Board.force(&2, &1, :black))
     board = Enum.reduce(white, board, &Board.force(&2, &1, :white))
-    Board.force(board, p(5, 3), :black)
+    {:ok, board} = Board.play(board, p(5, 3), :black)
+    board
   end
 end
