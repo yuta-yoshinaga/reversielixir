@@ -8,7 +8,7 @@
 
 ## 遊んでみる
 
-[ブラウザでリバーシを遊ぶ](https://reversielixir.onrender.com/)。インストールなしで CPU 対戦や二人対戦を始められます。
+[ブラウザでリバーシを遊ぶ](https://reversielixir.onrender.com/)。インストールなしで CPU 対戦や二人対戦を始められます。しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。サーバーが止まっても、同じブラウザなら続きから遊べます。
 
 <img src="docs/images/board.png" alt="対局中の画面" width="480">
 
@@ -73,19 +73,25 @@ docker run --rm -p 8080:8080 reversielixir
 
 - セッションの保存先はファイルではなくメモリです。
 - 古い形式 1 の Cookie は読み込みません。
-- `/version` は環境変数 `RENDER_GIT_COMMIT` の値を返します。
-- 接続の時間制限は、読み込みが 30 秒です。停止時は処理中の要求を最大 8 秒待ちます。
+- `/version` が返すコミットは、ビルド時の情報ではなく環境変数 `RENDER_GIT_COMMIT` から読みます。
+- 接続の時間制限は読み込みの 30 秒だけです（Go 版は、ヘッダー、書き込み、待機にも制限があります）。停止時は、処理中の要求を最大 8 秒待ちます。
 - `para` の検査では項目名の大文字と小文字を区別し、値が `null` の項目は受け付けません。
 
 ## ほかの言語の版
 
 同じリバーシを、ほかの言語でも作っています。
 
-[Go](https://github.com/yuta-yoshinaga/reversigo) ／ [Rust](https://github.com/yuta-yoshinaga/reversirust) ／ [Zig](https://github.com/yuta-yoshinaga/reversizig) ／ [Ruby](https://github.com/yuta-yoshinaga/reversiruby) ／ [PHP](https://github.com/yuta-yoshinaga/reversiphp) ／ [Python](https://github.com/yuta-yoshinaga/ReversiPython) ／ [Java](https://github.com/yuta-yoshinaga/reversijava) ／ [Java（Spring Boot）](https://github.com/yuta-yoshinaga/reversispring) ／ [Node.js](https://github.com/yuta-yoshinaga/reversinodejs) ／ [ASP.NET Core](https://github.com/yuta-yoshinaga/ReversiAspDotNetCore)
+[Go](https://github.com/yuta-yoshinaga/reversigo) ／ [Rust](https://github.com/yuta-yoshinaga/reversirust) ／ [Zig](https://github.com/yuta-yoshinaga/reversizig) ／ [Kotlin](https://github.com/yuta-yoshinaga/reversikotlin) ／ [Swift](https://github.com/yuta-yoshinaga/reversiswift) ／ [Haskell](https://github.com/yuta-yoshinaga/reversihaskell) ／ [Ruby](https://github.com/yuta-yoshinaga/reversiruby) ／ [PHP](https://github.com/yuta-yoshinaga/reversiphp) ／ [Python](https://github.com/yuta-yoshinaga/ReversiPython) ／ [Java](https://github.com/yuta-yoshinaga/reversijava) ／ [Java（Spring Boot）](https://github.com/yuta-yoshinaga/reversispring) ／ [Node.js](https://github.com/yuta-yoshinaga/reversinodejs) ／ [ASP.NET Core](https://github.com/yuta-yoshinaga/ReversiAspDotNetCore)
 
 黒、白、青、赤の 4 色で遊ぶ版もあります。
 
 [4 色の Java](https://github.com/yuta-yoshinaga/reversi4colorjava) ／ [4 色の PHP](https://github.com/yuta-yoshinaga/reversi4colorphp)
+
+PC に入れて遊ぶアプリもあります。
+
+2 色: [Electron（Windows・Mac・Linux）](https://github.com/yuta-yoshinaga/electron_reversi) ／ [WPF（Windows）](https://github.com/yuta-yoshinaga/reversiwpf) ／ [Windows Forms（Windows）](https://github.com/yuta-yoshinaga/reversiform)
+
+4 色: [Electron（Windows・Mac・Linux）](https://github.com/yuta-yoshinaga/electron_reversi4color) ／ [WPF（Windows）](https://github.com/yuta-yoshinaga/reversi4colorwpf) ／ [Windows Forms（Windows）](https://github.com/yuta-yoshinaga/reversi4colorform)
 
 ## 開発
 
