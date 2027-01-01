@@ -38,6 +38,15 @@ defmodule ReversiElixir.Domain.BoardTest do
     assert Board.stones(forced, :black) == 3
   end
 
+  test "off-board counts and marks are zero and force leaves cached data stale" do
+    board = Board.new(8)
+    forced = Board.force(board, {0, 0}, :black)
+    assert Board.count(forced, {-1, 0}, :black) == 0
+    assert Board.mark(forced, {8, 0}, :black) == 0
+    assert Board.stones(forced, :black) == 2
+    assert Board.legal_moves(forced, :black) == Board.legal_moves(board, :black)
+  end
+
   test "edge tiers classify corners and nearby squares" do
     board = Board.new(8)
     assert Board.edge_tier(board, {0, 0}) == 0

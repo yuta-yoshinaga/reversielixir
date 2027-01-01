@@ -1,6 +1,6 @@
 defmodule ReversiElixir.Domain.Board do
   @moduledoc "Stores Reversi stones, legal moves, and edge information."
-  defstruct [:size, :cells, :old]
+  defstruct [:size, :cells, :old, :counts, :moves, :maxima, :stones]
   @dirs for y <- -1..1, x <- -1..1, {y, x} != {0, 0}, do: {y, x}
   @doc "Creates a board with its four starting stones."
   def new(n) when n in 6..20 do
@@ -15,7 +15,8 @@ defmodule ReversiElixir.Domain.Board do
         end
       end
 
-    %__MODULE__{size: n, cells: List.to_tuple(cells), old: List.to_tuple(cells)}
+    board = %__MODULE__{size: n, cells: List.to_tuple(cells), old: List.to_tuple(cells)}
+    recalculate(board)
   end
 
   @doc "Returns the stone at a square or nil when it is off the board."
@@ -32,27 +33,27 @@ defmodule ReversiElixir.Domain.Board do
   def old_stone(_, _), do: nil
 
   @doc "Counts stones of a color."
-  def stones(%__MODULE__{cells: cells}, color),
-    do: cells |> Tuple.to_list() |> Enum.count(&(&1 == color))
+  def stones(%__MODULE__{stones: stones}, color), do: elem(stones, color_index(color))
 
   @doc "Lists legal moves in row-major order."
-  def legal_moves(b, color),
-    do: for(y <- 0..(b.size - 1), x <- 0..(b.size - 1), count(b, {y, x}, color) > 0, do: {y, x})
+  def legal_moves(%__MODULE__{moves: moves}, color), do: elem(moves, color_index(color))
 
   @doc "Returns the number of opponent stones a move captures."
-  def count(b, p, color), do: flips(b, p, color) |> length()
+  def count(%__MODULE__{size: n, counts: counts}, {y, x}, color)
+      when y >= 0 and x >= 0 and y < n and x < n,
+      do: elem(elem(counts, color_index(color)), y * n + x)
+
+  def count(_, _, _), do: 0
 
   @doc "Returns 0 for an illegal square, 1 for a legal move, and 2 for a best move."
   def mark(b, p, color) do
     c = count(b, p, color)
 
-    if c == 0,
-      do: 0,
-      else:
-        if(c == Enum.max([0 | Enum.map(legal_moves(b, color), &count(b, &1, color))]),
-          do: 2,
-          else: 1
-        )
+    cond do
+      c == 0 -> 0
+      c == elem(b.maxima, color_index(color)) -> 2
+      true -> 1
+    end
   end
 
   @doc "Places a legal stone and flips captured stones."
@@ -67,7 +68,7 @@ defmodule ReversiElixir.Domain.Board do
           put_elem(acc, a * b.size + c, color)
         end)
 
-      {:ok, %{b | cells: cells, old: b.cells}}
+      {:ok, recalculate(%{b | cells: cells, old: b.cells})}
     end
   end
 
@@ -77,8 +78,37 @@ defmodule ReversiElixir.Domain.Board do
 
   def force(_, _, _), do: nil
 
-  @doc "Replaces a square while preserving cached move data."
-  def set_forcibly(board, color, point), do: force(board, point, color)
+  defp recalculate(b) do
+    results =
+      Enum.map([:black, :white], fn color ->
+        counts =
+          for y <- 0..(b.size - 1), x <- 0..(b.size - 1), do: length(flips(b, {y, x}, color))
+
+        maximum = Enum.max([0 | counts])
+
+        moves =
+          for {count, i} <- Enum.with_index(counts),
+              count > 0,
+              do: {div(i, b.size), rem(i, b.size)}
+
+        {List.to_tuple(counts), moves, maximum}
+      end)
+
+    [{black_counts, black_moves, black_max}, {white_counts, white_moves, white_max}] = results
+
+    %{
+      b
+      | counts: {black_counts, white_counts},
+        moves: {black_moves, white_moves},
+        maxima: {black_max, white_max},
+        stones:
+          {Enum.count(Tuple.to_list(b.cells), &(&1 == :black)),
+           Enum.count(Tuple.to_list(b.cells), &(&1 == :white))}
+    }
+  end
+
+  defp color_index(:black), do: 0
+  defp color_index(:white), do: 1
 
   defp flips(b, {y, x}, color) do
     if y < 0 or x < 0 or y >= b.size or x >= b.size or at(b, {y, x}) != nil,
