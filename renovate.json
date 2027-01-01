@@ -7,6 +7,16 @@
   ],
   "baseBranchPatterns": ["develop"],
   "automerge": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.claude/receipt-check\\.sh$/"],
+      "matchStrings": ["elixir:(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)"],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "elixir",
+      "versioningTemplate": "docker"
+    }
+  ],
   "packageRules": [
     {
       "description": "Group small updates to reduce pull requests",
