@@ -1,0 +1,8 @@
+.git
+_build
+deps
+.claude
+scripts
+test
+docs
+*.md
