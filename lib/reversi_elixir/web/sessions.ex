@@ -5,7 +5,8 @@ defmodule ReversiElixir.Web.Sessions do
   alias ReversiElixir.Web.GameServer
 
   @doc "Starts the session registry with optional name, clock, TTL, limit, and cleanup interval."
-  def start_link(opts \\ []), do: GenServer.start(__MODULE__, opts, Keyword.take(opts, [:name]))
+  def start_link(opts \\ []),
+    do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
 
   @doc "Finds and touches a live session."
   def find(pid, id), do: GenServer.call(pid, {:find, id})
@@ -56,8 +57,7 @@ defmodule ReversiElixir.Web.Sessions do
     entries = expire(state.entries, now, state.ttl)
     entries = if map_size(entries) >= state.limit, do: evict_oldest(entries), else: entries
     id = :crypto.strong_rand_bytes(32) |> Base.encode16(case: :lower)
-    {:ok, pid} = GameServer.start_link({self(), game.picker, game})
-    Process.unlink(pid)
+    {:ok, pid} = GameServer.start({self(), game})
     ref = Process.monitor(pid)
     entries = Map.put(entries, id, %{pid: pid, at: now, ref: ref})
     {:reply, {id, pid}, %{state | entries: entries}}

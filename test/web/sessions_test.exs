@@ -13,7 +13,7 @@ defmodule ReversiElixir.Web.SessionsTest do
     assert :error = Sessions.find(sessions, String.duplicate("b", 64))
   end
 
-  test "a named registry starts unlinked and supports deterministic expiry" do
+  test "a named registry supports deterministic expiry" do
     now = :atomics.new(1, [])
     :atomics.put(now, 1, 100)
     clock = fn -> :atomics.get(now, 1) end

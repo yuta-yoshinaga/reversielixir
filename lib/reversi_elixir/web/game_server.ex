@@ -4,17 +4,16 @@ defmodule ReversiElixir.Web.GameServer do
   alias ReversiElixir.Adapter.Controller
   alias ReversiElixir.Web.GameCookie
 
-  @doc "Starts a game process monitored by its sessions process."
-  def start_link({sessions, picker, game}),
-    do: GenServer.start_link(__MODULE__, {sessions, picker, game})
+  @doc "Starts a game process that ends with its sessions process. It is not linked, so a crash stays its own."
+  def start({sessions, game}), do: GenServer.start(__MODULE__, {sessions, game})
 
   @doc "Executes a command and returns its response and cookie value."
   def run(pid, form, lost?), do: GenServer.call(pid, {:run, form, lost?}, :infinity)
 
   @impl true
   @doc "Initializes the monitored game state."
-  def init({sessions, picker, game}),
-    do: {:ok, %{monitor: Process.monitor(sessions), picker: picker, game: game}}
+  def init({sessions, game}),
+    do: {:ok, %{monitor: Process.monitor(sessions), game: game}}
 
   @impl true
   @doc "Runs a command against the stored game."

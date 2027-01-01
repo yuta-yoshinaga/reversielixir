@@ -216,15 +216,16 @@ for {layer, send} <- [controller: :command, web: :post] do
     end
   end
 
-  # Separate modules run at the same time.
-  for {kind, count} <- [
-        {"mode0-type0-", 24},
-        {"mode0-type1-", 24},
-        {"mode0-type2-", 24},
-        {"mode0-type3-", 24},
-        {"mode1-", 6}
-      ] do
-    defmodule Module.concat(ReversiElixir.GoldenTest, "#{layer}_#{kind}") do
+  # Separate modules run at the same time, so the games of a kind are split up.
+  for {kind, count, parts} <- [
+        {"mode0-type0-", 24, 2},
+        {"mode0-type1-", 24, 2},
+        {"mode0-type2-", 24, 12},
+        {"mode0-type3-", 24, 4},
+        {"mode1-", 6, 3}
+      ],
+      part <- 1..parts do
+    defmodule Module.concat(ReversiElixir.GoldenTest, "#{layer}_#{kind}#{part}") do
       use ExUnit.Case, async: true
       alias ReversiElixir.Golden
 
@@ -233,11 +234,17 @@ for {layer, send} <- [controller: :command, web: :post] do
       @layer layer
       @kind kind
       @count count
+      @part part
+      @parts parts
 
-      test "recorded games of #{kind} match reversigo" do
+      test "recorded games of #{kind} match reversigo, part #{part} of #{parts}" do
         games = Golden.games(@kind)
         assert length(games) == @count
-        Enum.each(games, &Golden.replay(&1, @layer))
+
+        games
+        |> Enum.drop(@part - 1)
+        |> Enum.take_every(@parts)
+        |> Enum.each(&Golden.replay(&1, @layer))
       end
     end
   end
