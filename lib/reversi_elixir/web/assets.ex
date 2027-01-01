@@ -1,11 +1,13 @@
 defmodule ReversiElixir.Web.Assets do
-  @moduledoc false
+  @moduledoc "Loads and serves static files from the public directory."
+  @doc "Loads regular files and their response metadata."
   def load(root) do
     root = Path.expand(root)
     files = walk(root, root, %{})
     {:ok, files}
   end
 
+  @doc "Serves a static file or a cache validation response."
   def serve(conn, files) do
     if conn.method not in ["GET", "HEAD"] do
       conn
@@ -34,10 +36,24 @@ defmodule ReversiElixir.Web.Assets do
 
           if "*" in etags or asset.etag in etags,
             do: Plug.Conn.send_resp(conn, 304, ""),
-            else:
-              Plug.Conn.send_resp(conn, 200, if(conn.method == "HEAD", do: "", else: asset.body))
+            else: send_asset(conn, asset)
       end
     end
+  end
+
+  defp send_asset(conn, asset) do
+    conn =
+      if conn.method == "HEAD" do
+        Plug.Conn.put_resp_header(
+          conn,
+          "content-length",
+          Integer.to_string(byte_size(asset.body))
+        )
+      else
+        conn
+      end
+
+    Plug.Conn.send_resp(conn, 200, if(conn.method == "HEAD", do: "", else: asset.body))
   end
 
   defp walk(root, dir, acc) do

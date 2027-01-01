@@ -1,17 +1,26 @@
 defmodule ReversiElixir.Web.Sessions do
-  @moduledoc false
+  @moduledoc "Stores active game processes for browser sessions."
   use GenServer
   alias ReversiElixir.Domain.Game
   alias ReversiElixir.Web.GameServer
-  @ttl 86_400_000
-  @limit 10_000
 
-  def start_link(opts \\ []), do: GenServer.start_link(__MODULE__, opts)
+  @doc "Starts the session registry with optional name, clock, TTL, limit, and cleanup interval."
+  def start_link(opts \\ []), do: GenServer.start(__MODULE__, opts, Keyword.take(opts, [:name]))
+
+  @doc "Finds and touches a live session."
   def find(pid, id), do: GenServer.call(pid, {:find, id})
+
+  @doc "Creates a session for a game."
   def create(pid, game), do: GenServer.call(pid, {:create, game})
+
+  @doc "Touches a session without scanning other entries."
   def touch(pid, id), do: GenServer.call(pid, {:touch, id})
+
+  @doc "Returns the number of stored sessions."
   def size(pid), do: GenServer.call(pid, :size)
 
+  @impl true
+  @doc "Initializes the registry and its cleanup timer."
   def init(opts) do
     interval = Keyword.get(opts, :cleanup_interval, 60_000)
     Process.send_after(self(), :cleanup, interval)
@@ -20,16 +29,20 @@ defmodule ReversiElixir.Web.Sessions do
      %{
        entries: %{},
        clock: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end),
+       ttl: Keyword.get(opts, :ttl, 86_400_000),
+       limit: Keyword.get(opts, :limit, 10_000),
        interval: interval
      }}
   end
 
+  @impl true
+  @doc "Handles session registry requests."
   def handle_call({:find, id}, _from, state) do
     now = state.clock.()
 
     case Map.get(state.entries, id) do
-      %{pid: pid, at: at} when now - at < @ttl ->
-        entries = put_in(state.entries[id].at, now)
+      %{pid: pid, at: at} when now - at < state.ttl ->
+        entries = Map.update!(state.entries, id, &%{&1 | at: now})
         {:reply, {:ok, pid}, %{state | entries: entries}}
 
       _ ->
@@ -40,13 +53,8 @@ defmodule ReversiElixir.Web.Sessions do
 
   def handle_call({:create, %Game{} = game}, _from, state) do
     now = state.clock.()
-    state = expire(state, now)
-
-    {entries, _} =
-      if map_size(state.entries) >= @limit,
-        do: evict_oldest(state.entries),
-        else: {state.entries, nil}
-
+    entries = expire(state.entries, now, state.ttl)
+    entries = if map_size(entries) >= state.limit, do: evict_oldest(entries), else: entries
     id = :crypto.strong_rand_bytes(32) |> Base.encode16(case: :lower)
     {:ok, pid} = GameServer.start_link({self(), game.picker, game})
     Process.unlink(pid)
@@ -57,38 +65,39 @@ defmodule ReversiElixir.Web.Sessions do
 
   def handle_call({:touch, id}, _from, state) do
     now = state.clock.()
-    state = expire(state, now)
 
-    {:reply, :ok,
-     update_in(state.entries[id], fn entry -> if entry, do: %{entry | at: now}, else: nil end)
-     |> then(&%{state | entries: &1})}
+    entries =
+      case Map.get(state.entries, id) do
+        %{at: at} when now - at < state.ttl -> Map.update!(state.entries, id, &%{&1 | at: now})
+        _ -> state.entries
+      end
+
+    {:reply, :ok, %{state | entries: entries}}
   end
 
   def handle_call(:size, _from, state), do: {:reply, map_size(state.entries), state}
 
+  @impl true
+  @doc "Handles cleanup timers and monitored process exits."
   def handle_info(:cleanup, state) do
-    state = expire(state, state.clock.())
+    state = %{state | entries: expire(state.entries, state.clock.(), state.ttl)}
     Process.send_after(self(), :cleanup, state.interval)
     {:noreply, state}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, _reason}, state) do
-    entries = Enum.reject(state.entries, fn {_id, e} -> e.ref == ref end) |> Map.new()
+    entries = Enum.reject(state.entries, fn {_id, entry} -> entry.ref == ref end) |> Map.new()
     {:noreply, %{state | entries: entries}}
   end
 
-  defp expire(state, now) do
-    entries =
-      Enum.reduce(state.entries, state.entries, fn {id, e}, acc ->
-        if now - e.at >= @ttl, do: elem(remove(acc, id), 0), else: acc
-      end)
-
-    %{state | entries: entries}
+  defp expire(entries, now, ttl) do
+    expired = for {id, entry} <- entries, now - entry.at >= ttl, do: id
+    Enum.reduce(expired, entries, fn id, current -> elem(remove(current, id), 0) end)
   end
 
   defp evict_oldest(entries) do
-    {id, _} = Enum.min_by(entries, fn {_id, e} -> e.at end)
-    remove(entries, id)
+    {id, _} = Enum.min_by(entries, fn {_id, entry} -> entry.at end)
+    elem(remove(entries, id), 0)
   end
 
   defp remove(entries, id) do
