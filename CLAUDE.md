@@ -62,4 +62,5 @@ Use Conventional Commits: `<type>[optional scope]: <description>`. Use a short, 
 - Keep server behavior aligned with the recorded golden games.
 - Keep the shared page unchanged in this repository; update it in reversigo and sync its release tag.
 - Preserve the page and server request and response contract.
+- Keep a game recoverable from its browser cookie: sessions live in memory, and the free Render instance stops when idle.
 - Keep production image inputs in sync with Render's Build Filter.
