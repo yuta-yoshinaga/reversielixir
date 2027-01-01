@@ -1,8 +1,9 @@
 defmodule ReversiElixir.Adapter.Controller do
-  @moduledoc false
+  @moduledoc "Routes web form commands to the game and presenter."
   alias ReversiElixir.Domain.{Game, Setting}
   alias ReversiElixir.Adapter.Presenter
 
+  @doc "Executes a form command and returns status, response body, and game."
   def execute(form, game, lost?) do
     command = Map.get(form, "func", "")
 

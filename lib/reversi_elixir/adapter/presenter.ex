@@ -1,6 +1,8 @@
 defmodule ReversiElixir.Adapter.Presenter do
-  @moduledoc false
+  @moduledoc "Serializes game events in the page callback format."
+  @doc "Serializes events as a successful response."
   def output(events), do: response("[SUCCESS]", Enum.map(events, &format/1))
+  @doc "Returns the empty response used for unknown commands."
   def output_unknown, do: response("", [])
 
   defp response(auth, funcs),

@@ -1,5 +1,5 @@
 defmodule ReversiElixir.Domain.Setting do
-  @moduledoc false
+  @moduledoc "Parses and validates page settings for a Reversi game."
   defstruct mode: 0,
             level: 1,
             player: :black,
@@ -29,6 +29,7 @@ defmodule ReversiElixir.Domain.Setting do
     "BackGroundColor" => :background_color,
     "BorderColor" => :border_color
   }
+  @doc "Parses page settings JSON and validates supported values."
   def from_json("null"), do: {:ok, %__MODULE__{}}
 
   def from_json(json) do
@@ -78,6 +79,7 @@ defmodule ReversiElixir.Domain.Setting do
     end)
   end
 
+  @doc "Checks board size and page color lengths."
   def validate(%__MODULE__{size: n} = s) when n in 6..20 do
     if Enum.all?(
          [s.player_color1, s.player_color2, s.background_color, s.border_color],
@@ -86,13 +88,16 @@ defmodule ReversiElixir.Domain.Setting do
   end
 
   def validate(_), do: {:error, :invalid_setting}
+  @doc "Returns the CPU move delay in milliseconds."
   def play_cpu_interval(%__MODULE__{speed: 0}), do: 0
   def play_cpu_interval(%__MODULE__{speed: 1}), do: 500
   def play_cpu_interval(_), do: 1000
+  @doc "Returns the changed square delay in milliseconds."
   def play_draw_interval(%__MODULE__{speed: 0}), do: 0
   def play_draw_interval(%__MODULE__{speed: 1}), do: 50
   def play_draw_interval(_), do: 100
 
+  @doc "Returns the final animation step delay in milliseconds."
   def end_draw_interval(%__MODULE__{speed: speed, size: n}),
     do: div(Enum.at([1000, 3000, 6000], speed), n * n)
 end

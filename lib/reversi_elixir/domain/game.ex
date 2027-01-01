@@ -1,5 +1,5 @@
 defmodule ReversiElixir.Domain.Game do
-  @moduledoc false
+  @moduledoc "Runs a Reversi game and records page events."
   alias ReversiElixir.Domain.{Board, Cpu, Search, Setting}
 
   defstruct setting: nil,
@@ -11,11 +11,13 @@ defmodule ReversiElixir.Domain.Game do
             events: [],
             picker: nil
 
+  @doc "Creates a default game with no pending events."
   def new(picker) do
     g = %__MODULE__{setting: %Setting{}, board: Board.new(8), picker: picker}
     reset(g) |> Map.put(:events, [])
   end
 
+  @doc "Rebuilds an unfinished game from a sequence of points."
   def replay(setting, points, undone?, picker) do
     with :ok <- Setting.validate(setting), do: replay_start(setting, points, undone?, picker)
   end
@@ -45,6 +47,7 @@ defmodule ReversiElixir.Domain.Game do
     end
   end
 
+  @doc "Starts a new game with validated settings."
   def start(g, s) do
     case Setting.validate(s) do
       :ok -> {:ok, reset(%{g | setting: s})}
@@ -52,6 +55,7 @@ defmodule ReversiElixir.Domain.Game do
     end
   end
 
+  @doc "Resets the game and draws the initial board."
   def reset(g) do
     b = Board.new(g.setting.size)
     turn = if g.setting.mode == 0, do: g.setting.player, else: :black
@@ -70,6 +74,7 @@ defmodule ReversiElixir.Domain.Game do
     draw_game(g, g.setting.assist == 1)
   end
 
+  @doc "Updates display settings and redraws a compatible game."
   def continue_with(g, s) do
     if g.ended or
          Enum.any?(
@@ -78,15 +83,23 @@ defmodule ReversiElixir.Domain.Game do
          ), do: :error, else: {:ok, redraw(%{g | setting: s})}
   end
 
-  def redraw(g),
-    do: if(g.ended, do: emit(g, {:result}), else: draw_game(g, g.setting.assist == 1))
+  @doc "Redraws the current board and its result, if ended."
+  def redraw(g) do
+    if g.ended,
+      do: draw_game(g, false) |> emit({:result}),
+      else: draw_game(g, g.setting.assist == 1)
+  end
 
+  @doc "Plays a move for the current player."
   def play(g, y, x) do
     g =
       if g.ended do
         g
       else
-        case place(g, g.turn, {y, x}) do
+        case if(Board.mark(g.board, {y, x}, g.turn) == 0,
+               do: {:error, :illegal},
+               else: place(g, g.turn, {y, x})
+             ) do
           {:ok, next} -> after_play(next, {y, x})
           _ -> emit(g, {:dialog, "エラー", "そのマスには置けません。"})
         end
@@ -95,30 +108,42 @@ defmodule ReversiElixir.Domain.Game do
     emit(g, {:moves})
   end
 
+  @doc "Takes back the last move or CPU exchange and redraws the board."
   def undo(g) do
-    if not g.ended and g.moves != [] do
-      keep =
-        if g.setting.mode == 1,
-          do: length(g.moves) - 1,
-          else:
-            g.moves
-            |> Enum.with_index()
-            |> Enum.filter(fn {{c, _}, _} -> c == g.turn end)
-            |> List.last()
-            |> (case do
-                  nil -> 0
-                  {_, i} -> i
-                end)
+    case moves_to_keep(g) do
+      nil ->
+        redraw(g)
 
-      points = g.moves |> Enum.take(keep) |> Enum.map(&elem(&1, 1))
-      {:ok, n} = replay(g.setting, points, true, g.picker)
-      redraw(%{n | undone: true})
-    else
-      redraw(g)
+      keep ->
+        points = g.moves |> Enum.reverse() |> Enum.take(keep) |> Enum.map(&elem(&1, 1))
+        {:ok, n} = replay(g.setting, points, true, g.picker)
+        redraw(%{n | undone: true})
     end
   end
 
+  defp moves_to_keep(%{ended: true}), do: nil
+
+  defp moves_to_keep(%{moves: [], setting: %{mode: 1}}), do: nil
+
+  defp moves_to_keep(%{moves: moves, setting: %{mode: 1}}), do: length(moves) - 1
+
+  defp moves_to_keep(g) do
+    g.moves
+    |> Enum.reverse()
+    |> Enum.with_index()
+    |> Enum.filter(fn {{color, _}, _} -> color == g.turn end)
+    |> List.last()
+    |> case do
+      nil -> nil
+      {_, index} -> index
+    end
+  end
+
+  @doc "Returns pending events in order and clears them."
   def take_events(g), do: {Enum.reverse(g.events), %{g | events: []}}
+
+  @doc "Returns recorded moves in chronological order."
+  def moves(g), do: Enum.reverse(g.moves)
 
   defp after_play(g, p) do
     g = if g.setting.assist == 1, do: draw_all(g, false), else: g
@@ -129,7 +154,7 @@ defmodule ReversiElixir.Domain.Game do
 
     cond do
       over?(g) ->
-        finish(g)
+        finish(g) |> emit({:wait, 0})
 
       Board.legal_moves(g.board, next) == [] ->
         g = emit(g, {:dialog, "", pass_text(g, next)})
@@ -159,16 +184,55 @@ defmodule ReversiElixir.Domain.Game do
         g = if g.setting.assist == 1, do: draw_all(g, true), else: g
 
         cond do
-          over?(g) -> finish(g)
-          Board.legal_moves(g.board, g.turn) == [] -> cpu_turn(g, color, n + 1)
-          true -> show_turn(g)
+          over?(g) ->
+            finish(g)
+
+          Board.legal_moves(g.board, g.turn) == [] ->
+            emit(g, {:dialog, "", pass_text(g, g.turn)}) |> cpu_turn(color, n + 1)
+
+          true ->
+            g
         end
     end
   end
 
   defp finish(g) do
     g = %{g | ended: true}
-    emit(emit(g, {:wait, 0}), {:result})
+    g = if g.setting.end_anim, do: animate_end(g), else: g
+    g = emit(g, {:wait, 0}) |> emit({:result})
+    if g.setting.end_anim, do: show_turn(g), else: g
+  end
+
+  defp animate_end(g) do
+    black = Board.stones(g.board, :black)
+    white = Board.stones(g.board, :white)
+    g = g |> emit({:col, ""}) |> emit({:score, ""}) |> emit({:wait, g.setting.end_interval})
+
+    g =
+      for y <- 0..(g.board.size - 1), x <- 0..(g.board.size - 1), reduce: g do
+        acc -> %{acc | board: Board.force(acc.board, {y, x}, nil)}
+      end
+
+    g = draw_all(g, false) |> emit({:last, nil})
+    n = g.board.size
+
+    Enum.reduce(0..(n * n - 1), {g, black, white}, fn i, {acc, b, w} ->
+      if b == 0 and w == 0 do
+        {acc, b, w}
+      else
+        p = {div(i, n), rem(i, n)}
+        {acc, b, w} = if b > 0, do: {force_draw(acc, p, :black), b - 1, w}, else: {acc, b, w}
+        mirror = {n - 1 - elem(p, 0), n - 1 - elem(p, 1)}
+        {acc, b, w} = if w > 0, do: {force_draw(acc, mirror, :white), b, w - 1}, else: {acc, b, w}
+        {emit(acc, {:wait, Setting.end_draw_interval(acc.setting)}), b, w}
+      end
+    end)
+    |> elem(0)
+  end
+
+  defp force_draw(g, p, color) do
+    board = Board.force(g.board, p, color)
+    emit(%{g | board: board}, {:draw, p, Board.at(board, p), 0, 0})
   end
 
   defp place(g, color, p) do
@@ -178,7 +242,7 @@ defmodule ReversiElixir.Domain.Game do
          %{
            g
            | board: b,
-             moves: g.moves ++ [{color, p}],
+             moves: [{color, p} | g.moves],
              turn: g.turn
          }}
 
@@ -206,7 +270,13 @@ defmodule ReversiElixir.Domain.Game do
       g
       |> draw_all(true)
       |> draw_all(assist)
-      |> emit({:last, if(g.moves == [], do: nil, else: elem(List.last(g.moves), 1))})
+      |> emit({
+        :last,
+        if(g.moves == [] or (g.ended and g.setting.end_anim),
+          do: nil,
+          else: elem(hd(g.moves), 1)
+        )
+      })
       |> emit({:moves})
       |> show_turn()
 
@@ -269,8 +339,10 @@ defmodule ReversiElixir.Domain.Game do
       emit(
         g,
         {:moves,
-         Enum.map_join(g.moves, " ", fn {c, {y, x}} -> "#{num(c)}#{<<?a + x>>}#{y + 1}" end),
-         g.moves != [] and not g.ended}
+         g.moves
+         |> Enum.reverse()
+         |> Enum.map_join(" ", fn {c, {y, x}} -> "#{num(c)}#{<<?a + x>>}#{y + 1}" end),
+         moves_to_keep(g) != nil}
       )
 
   defp emit(g, {:result}) do
@@ -291,6 +363,8 @@ defmodule ReversiElixir.Domain.Game do
         win == g.turn -> "あなたの勝ちです。"
         true -> "あなたの負けです。"
       end
+
+    msg = if g.setting.mode == 0 and g.undone, do: msg <> "\n待ったを使ったので、戦績には数えません。", else: msg
 
     g
     |> emit(

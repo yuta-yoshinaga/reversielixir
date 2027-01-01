@@ -11,4 +11,14 @@ defmodule ReversiElixir.Adapter.ControllerTest do
                false
              )
   end
+
+  test "unknown commands and lost games return an empty conflict response" do
+    game = ReversiElixir.Domain.Game.new(&(&1 - 1))
+
+    assert {:ok, ~s({"Auth":"","Callbacks":{"Funcs":[]}}), ^game} =
+             ReversiElixir.Adapter.Controller.execute(%{"func" => "unknown"}, game, false)
+
+    assert {:conflict, ~s({"Auth":"","Callbacks":{"Funcs":[]}}), ^game} =
+             ReversiElixir.Adapter.Controller.execute(%{"func" => "undo"}, game, true)
+  end
 end
