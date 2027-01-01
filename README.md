@@ -1,6 +1,18 @@
 # ReversiElixir
 
+[![CI](https://github.com/yuta-yoshinaga/reversielixir/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversielixir/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversielixir)](https://github.com/yuta-yoshinaga/reversielixir/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/yuta-yoshinaga/reversielixir/blob/master/LICENSE)
+
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、Elixir で書いたサーバーが行います。
+
+## 遊んでみる
+
+[ブラウザでリバーシを遊ぶ](https://reversielixir.onrender.com/)。インストールなしで CPU 対戦や二人対戦を始められます。
+
+<img src="docs/images/board.png" alt="対局中の画面" width="480">
+
+[API ドキュメント](https://yuta-yoshinaga.github.io/reversielixir/)
 
 ## できること
 
@@ -57,6 +69,14 @@ docker run --rm -p 8080:8080 reversielixir
 
 `test/golden/` には v1.9.3 で記録した 102 局を収録しています。v2.0.0 のサーバー部分は v1.9.3 と同一です。`test/golden_test.exs` で応答と Cookie を照合します。
 
+## Go 版との違い
+
+- セッションの保存先はファイルではなくメモリです。
+- 古い形式 1 の Cookie は読み込みません。
+- `/version` は環境変数 `RENDER_GIT_COMMIT` の値を返します。
+- 接続の時間制限は、読み込みが 30 秒です。停止時は処理中の要求を最大 8 秒待ちます。
+- `para` の検査では項目名の大文字と小文字を区別し、値が `null` の項目は受け付けません。
+
 ## ほかの言語の版
 
 同じリバーシを、ほかの言語でも作っています。
@@ -75,7 +95,8 @@ docker run --rm -p 8080:8080 reversielixir
 | `./.claude/receipt-check.sh quick` | 整形とコンパイル |
 | `scripts/shared-page.sh check` | 共通画面の複製を確認 |
 | `scripts/smoke-image.sh reversielixir` | Docker イメージを確認 |
+| `scripts/api-docs.sh` | API ドキュメントを `_site/` に生成 |
 
 ## ライセンス
 
-[MIT](LICENSE)
+[MIT](https://github.com/yuta-yoshinaga/reversielixir/blob/master/LICENSE)

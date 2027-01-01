@@ -1,0 +1,26 @@
+name: Vulnerability Check
+
+on:
+  pull_request:
+    branches: [develop, master]
+  schedule:
+    - cron: '43 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Hex Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '28'
+          elixir-version: '1.19'
+      - run: mix local.hex --force && mix deps.get
+      - name: Scan for known vulnerabilities
+        run: mix hex.audit
