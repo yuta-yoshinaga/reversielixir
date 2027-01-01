@@ -31,6 +31,10 @@ The page and server contract is the request and response format used by `public/
 
 The files in `.claude/hooks/shared-hooks.manifest` are exact copies from repo-standards, at the commit in `scripts/shared-hooks.conf`. CI fails when a copy differs. Change them in repo-standards, then run `scripts/shared-hooks.sh sync <SHA>` here with a commit of its `main`. Run `scripts/hooks-test.sh` after changing `.claude/` or `.agents/`.
 
+## Renovate
+
+Renovate tracks the Elixir Docker image versions in `Dockerfile` and `.claude/receipt-check.sh`, and groups their updates as `elixir-toolchain`. There are no manually maintained image digests; Renovate handles Docker digest pinning.
+
 ## Skills, agents, and rules
 
 Repository guidance lives in `.agents/` and `.claude/`. Follow the skills, agents, and rules available there when they apply to the task.
