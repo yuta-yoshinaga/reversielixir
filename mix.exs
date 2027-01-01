@@ -10,7 +10,13 @@ defmodule ReversiElixir.MixProject do
       deps: deps(),
       name: "ReversiElixir",
       source_url: "https://github.com/yuta-yoshinaga/reversielixir",
-      docs: [main: "readme", extras: ["README.md"], output: "_site", formatters: ["html"]],
+      docs: [
+        main: "readme",
+        extras: ["README.md", "LICENSE"],
+        assets: %{"docs/images" => "docs/images"},
+        output: "_site",
+        formatters: ["html"]
+      ],
       test_coverage: [summary: [threshold: 80]],
       releases: [reversielixir: [include_executables_for: [:unix]]]
     ]
