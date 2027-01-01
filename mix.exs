@@ -8,6 +8,9 @@ defmodule ReversiElixir.MixProject do
       elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      name: "ReversiElixir",
+      source_url: "https://github.com/yuta-yoshinaga/reversielixir",
+      docs: [main: "readme", extras: ["README.md"], output: "_site", formatters: ["html"]],
       test_coverage: [summary: [threshold: 80]],
       releases: [reversielixir: [include_executables_for: [:unix]]]
     ]
@@ -25,7 +28,8 @@ defmodule ReversiElixir.MixProject do
   defp deps do
     [
       {:bandit, "~> 1.16"},
-      {:plug, "~> 1.21"}
+      {:plug, "~> 1.21"},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false}
     ]
   end
 end
