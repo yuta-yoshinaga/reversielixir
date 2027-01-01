@@ -5,4 +5,10 @@ deps
 scripts
 test
 docs
+_site
+cover
+reversigo
+.github
+.agents
+.gemini
 *.md

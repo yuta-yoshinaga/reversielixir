@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  hook-tests:
+    name: Hook Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/shared-hooks.sh check
+      - run: scripts/hooks-test.sh
+
+  elixir:
+    name: Elixir Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '28'
+          elixir-version: '1.19'
+      - run: mix local.hex --force
+      - run: mix deps.get --check-locked
+      - run: .claude/receipt-check.sh
+
+  docker-image:
+    name: Docker Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t reversielixir .
+      - run: scripts/smoke-image.sh reversielixir
+
+  shared-page:
+    name: Shared Page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/shared-page.sh check
+
+  browser-tests:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: reversigo/e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read shared page tag
+        id: page
+        run: echo "tag=$(cat scripts/shared-page.version)" >> "$GITHUB_OUTPUT"
+        working-directory: .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: yuta-yoshinaga/reversigo
+          ref: ${{ steps.page.outputs.tag }}
+          path: reversigo
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '28'
+          elixir-version: '1.19'
+      - run: mix local.hex --force && MIX_ENV=prod mix deps.get --only prod && MIX_ENV=prod mix release
+        working-directory: .
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Prepare the Elixir server
+        run: |
+          printf 'module.exports = () => {};\n' > global-setup.js
+          mkdir -p .bin
+          cat > .bin/server <<'SCRIPT'
+          #!/bin/sh
+          export RELEASE_DISTRIBUTION=none
+          exec "$GITHUB_WORKSPACE/_build/prod/rel/reversielixir/bin/reversielixir" start
+          SCRIPT
+          chmod +x .bin/server
+      - run: npm test -- --workers=2
