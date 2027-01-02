@@ -93,4 +93,8 @@ jobs:
           exec "$GITHUB_WORKSPACE/_build/prod/rel/reversielixir/bin/reversielixir" start
           SCRIPT
           chmod +x .bin/server
+      # Test our own page: without these, the tests open the page of reversigo.
       - run: npm test -- --workers=2
+        env:
+          PAGE_ROOT: ${{ github.workspace }}
+          PAGE_STORAGE: elixir
