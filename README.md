@@ -54,6 +54,7 @@ docker run --rm -p 8080:8080 reversielixir
 | 場所 | 役割 |
 |---|---|
 | `lib/reversi_elixir/domain/` | リバーシのルール、CPU、対局 |
+| `lib/reversi_elixir/usecase/` | 対局操作のユースケース |
 | `lib/reversi_elixir/adapter/` | リクエストの解釈と JSON |
 | `lib/reversi_elixir/web/` | HTTP、セッション、Cookie、静的ファイル |
 | `lib/reversi_elixir/application.ex` | 起動処理 |

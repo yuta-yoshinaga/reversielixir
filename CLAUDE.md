@@ -21,7 +21,7 @@ Use Elixir 1.19 and OTP 28 or later. Docker is needed to build and smoke test th
 
 ## Architecture
 
-`lib/reversi_elixir/domain/` contains game rules, CPU behavior, and games. `lib/reversi_elixir/adapter/` interprets requests and builds JSON. `lib/reversi_elixir/web/` handles HTTP, sessions, cookies, and static files. `lib/reversi_elixir/application.ex` starts the application.
+`lib/reversi_elixir/domain/` contains game rules, CPU behavior, and games. `lib/reversi_elixir/usecase/` coordinates game operations. `lib/reversi_elixir/adapter/` interprets requests and builds JSON. `lib/reversi_elixir/web/` handles HTTP, sessions, cookies, and static files. `lib/reversi_elixir/application.ex` starts the application. Dependencies point inward: web → adapter → usecase → domain.
 
 The page and server contract is the request and response format used by `public/` and the adapter. The session store is in memory; old format 1 cookies are not read. `/version` returns `RENDER_GIT_COMMIT`.
 
@@ -30,6 +30,8 @@ The page and server contract is the request and response format used by `public/
 ## Shared hooks
 
 The files in `.claude/hooks/shared-hooks.manifest` are exact copies from repo-standards, at the commit in `scripts/shared-hooks.conf`. CI fails when a copy differs. Change them in repo-standards, then run `scripts/shared-hooks.sh sync <SHA>` here with a commit of its `main`. Run `scripts/hooks-test.sh` after changing `.claude/` or `.agents/`.
+
+The direction of dependencies follows `docs/design.md` of repo-standards. CI checks it with `scripts/check_design.py` from there.
 
 ## Renovate
 
