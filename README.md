@@ -2,17 +2,13 @@
 
 [![CI](https://github.com/yuta-yoshinaga/reversielixir/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversielixir/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversielixir)](https://github.com/yuta-yoshinaga/reversielixir/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/yuta-yoshinaga/reversielixir/blob/master/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、Elixir で書いたサーバーが行います。
 
-## 遊んでみる
-
-[ブラウザでリバーシを遊ぶ](https://reversielixir.onrender.com/)。インストールなしで CPU 対戦や二人対戦を始められます。しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。サーバーが止まっても、同じブラウザなら続きから遊べます。
+**[遊んでみる](https://reversielixir.onrender.com/)**（インストールなしで CPU 対戦や二人対戦を始められます。しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。サーバーが止まっても、同じブラウザなら続きから遊べます）
 
 <img src="docs/images/board.png" alt="対局中の画面" width="480">
-
-[API ドキュメント](https://yuta-yoshinaga.github.io/reversielixir/)
 
 ## できること
 
@@ -69,7 +65,9 @@ docker run --rm -p 8080:8080 reversielixir
 
 `test/golden/` には v1.9.3 で記録した 102 局を収録しています。v2.0.0 のサーバー部分は v1.9.3 と同一です。`test/golden_test.exs` で応答と Cookie を照合します。
 
-## Go 版との違い
+コードの説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversielixir/) で読めます。`develop` にマージするたびに更新されます。
+
+### Go 版との違い
 
 - セッションの保存先はファイルではなくメモリです。
 - 古い形式 1 の Cookie は読み込みません。
@@ -77,7 +75,7 @@ docker run --rm -p 8080:8080 reversielixir
 - 接続の時間制限は読み込みの 30 秒だけです（Go 版は、ヘッダー、書き込み、待機にも制限があります）。停止時は、処理中の要求を最大 8 秒待ちます。
 - `para` の検査では項目名の大文字と小文字を区別し、値が `null` の項目は受け付けません。
 
-## ほかの言語の版
+## ほかの版
 
 同じリバーシを、ほかの言語でも作っています。
 
@@ -103,6 +101,10 @@ PC に入れて遊ぶアプリもあります。
 | `scripts/smoke-image.sh reversielixir` | Docker イメージを確認 |
 | `scripts/api-docs.sh` | API ドキュメントを `_site/` に生成 |
 
+ほかのコマンドと開発の決まりは [CLAUDE.md](CLAUDE.md) にあります。変更は `develop` 向けの Pull Request で送ってください。
+
+`master` にマージすると[本番環境](https://reversielixir.onrender.com/)に反映され、[Release](https://github.com/yuta-yoshinaga/reversielixir/releases) も作られます。
+
 ## ライセンス
 
-[MIT](https://github.com/yuta-yoshinaga/reversielixir/blob/master/LICENSE)
+[MIT](LICENSE)
