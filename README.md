@@ -6,7 +6,7 @@
 
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、Elixir で書いたサーバーが行います。
 
-**[遊んでみる](https://reversielixir.onrender.com/)**（しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。同じブラウザなら、サーバーが止まっても続きから遊べます）
+**[遊んでみる](https://reversielixir.onrender.com/)**（インストールなしで CPU 対戦や二人対戦を始められます。しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。サーバーが止まっても、同じブラウザなら続きから遊べます）
 
 <img src="docs/images/board.png" alt="対局中の画面" width="480">
 
@@ -99,7 +99,7 @@ PC に入れて遊ぶアプリもあります。
 | `./.claude/receipt-check.sh quick` | 整形とコンパイル |
 | `scripts/shared-page.sh check` | 共通画面の複製を確認 |
 | `scripts/smoke-image.sh reversielixir` | Docker イメージを確認 |
-| `scripts/api-docs.sh` | API ドキュメントを `_site/` に作成 |
+| `scripts/api-docs.sh` | API ドキュメントを `_site/` に生成 |
 
 ほかのコマンドと開発の決まりは [CLAUDE.md](CLAUDE.md) にあります。変更は `develop` 向けの Pull Request で送ってください。
 
