@@ -12,7 +12,7 @@ defmodule ReversiElixir.MixProject do
       source_url: "https://github.com/yuta-yoshinaga/reversielixir",
       docs: [
         main: "readme",
-        extras: ["README.md", "CLAUDE.md", "LICENSE"],
+        extras: ["README.md", "CONTRIBUTING.md", "CLAUDE.md", "SECURITY.md", "LICENSE"],
         assets: %{"docs/images" => "docs/images"},
         output: "_site",
         formatters: ["html"]
