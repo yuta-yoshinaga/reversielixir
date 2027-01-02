@@ -27,6 +27,6 @@ export MIX_ENV=test
 mix test --no-compile --warnings-as-errors test/golden_test.exs &
 golden=$!
 status=0
-mix test --cover --warnings-as-errors test/domain test/adapter test/web || status=1
+mix test --cover --warnings-as-errors test/domain test/adapter test/usecase test/web || status=1
 wait "$golden" || status=1
 exit "$status"

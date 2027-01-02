@@ -1,7 +1,8 @@
 defmodule ReversiElixir.Adapter.Controller do
-  @moduledoc "Routes web form commands to the game and presenter."
-  alias ReversiElixir.Domain.{Game, Setting}
+  @moduledoc "Routes web form commands to game operations and presenter."
+  alias ReversiElixir.UseCase.Interactor
   alias ReversiElixir.Adapter.Presenter
+  alias ReversiElixir.Adapter.SettingParser
 
   @doc "Executes a form command and returns status, response body, and game."
   def execute(form, game, lost?) do
@@ -15,16 +16,18 @@ defmodule ReversiElixir.Adapter.Controller do
         setting_command(command, Map.get(form, "para"), game)
 
       command == "reset" ->
-        result(Game.reset(game))
+        game |> Interactor.reset(&Presenter.output/1) |> result(game)
 
       command == "redraw" ->
-        result(Game.redraw(game))
+        game |> Interactor.redraw(&Presenter.output/1) |> result(game)
 
       command == "reversiPlay" ->
-        result(Game.play(game, atoi(Map.get(form, "y")), atoi(Map.get(form, "x"))))
+        y = atoi(Map.get(form, "y"))
+        x = atoi(Map.get(form, "x"))
+        game |> Interactor.play(y, x, &Presenter.output/1) |> result(game)
 
       command == "undo" ->
-        result(Game.undo(game))
+        game |> Interactor.undo(&Presenter.output/1) |> result(game)
 
       true ->
         {:ok, Presenter.output_unknown(), game}
@@ -32,18 +35,13 @@ defmodule ReversiElixir.Adapter.Controller do
   end
 
   defp setting_command(command, para, game) when is_binary(para) do
-    case Setting.from_json(para) do
+    case SettingParser.parse(para) do
       {:ok, s} ->
-        case if(command == "setSetting", do: :start, else: :continue) do
-          :start ->
-            start_result(game, s)
-
-          :continue ->
-            case Game.continue_with(game, s) do
-              {:ok, g} -> result(g)
-              :error -> start_result(game, s)
-            end
+        case command do
+          "setSetting" -> Interactor.set_setting(game, s, &Presenter.output/1)
+          "resume" -> Interactor.resume(game, s, &Presenter.output/1)
         end
+        |> result(game)
 
       _ ->
         {:bad_request, Presenter.output_unknown(), game}
@@ -52,17 +50,10 @@ defmodule ReversiElixir.Adapter.Controller do
 
   defp setting_command(_, _, game), do: {:bad_request, Presenter.output_unknown(), game}
 
-  defp result(g) do
-    {events, g} = Game.take_events(g)
-    {:ok, Presenter.output(events), g}
-  end
+  defp result({:ok, output, game}, _old), do: {:ok, output, game}
 
-  defp start_result(game, s) do
-    case Game.start(game, s) do
-      {:ok, g} -> result(g)
-      _ -> {:bad_request, Presenter.output_unknown(), game}
-    end
-  end
+  defp result({:error, :invalid_setting}, game),
+    do: {:bad_request, Presenter.output_unknown(), game}
 
   defp atoi(nil), do: 0
 
